@@ -1,12 +1,22 @@
 import React from 'react';
 
-export default function StepControls({ onBack, onNext, canProceed, isLastStep }) {
+export default function StepControls({
+    onBack,
+    onNext,
+    canProceed,
+    isLastStep,
+    currentStep,
+    currentStepKey,
+}) {
+    const isFirstStep =
+        typeof currentStep === 'number' ? currentStep === 0 : currentStepKey === 'noodleBase';
+
     return (
         <div className="controls">
             <button
                 className="button"
                 onClick={onBack}
-                disabled={!onBack}
+                disabled={isFirstStep || !onBack}
             >
                 Back
             </button>
@@ -19,4 +29,4 @@ export default function StepControls({ onBack, onNext, canProceed, isLastStep })
             </button>
         </div>
     );
-} 
+}
