@@ -46,6 +46,7 @@ Planned features and improvements:
 - 🎨 CSS Modules
 - 🌪️ Windsurf
 - 🗨️ Cursor
+- 🤖 Claude Code (Fable)
 
 ## Getting Started
 

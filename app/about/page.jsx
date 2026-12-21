@@ -255,6 +255,10 @@ export default function AboutPage() {
                 <span className={styles.techIcon}>🌪️</span>
                 <span className={styles.techName}>Windsurf</span>
               </div>
+              <div className={styles.techCard}>
+                <span className={styles.techIcon}>🤖</span>
+                <span className={styles.techName}>Claude Code (Fable)</span>
+              </div>
             </div>
           </section>
 
