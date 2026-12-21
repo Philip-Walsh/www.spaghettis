@@ -18,6 +18,9 @@ const shared = {
   testPathIgnorePatterns: ['/node_modules/', '/.next/', '/tests/e2e/'],
 };
 
+// msw ships ESM-only dependencies that Jest must transform.
+const esmOnlyPackages = ['rettime', 'until-async', 'headers-polyfill', '@open-draft/deferred-promise'];
+
 const projects = [
   {
     displayName: 'unit',
@@ -28,6 +31,7 @@ const projects = [
     displayName: 'component',
     testMatch: ['<rootDir>/tests/components/**/*.test.{js,jsx,ts,tsx}'],
     testEnvironment: 'jest-environment-jsdom',
+    testEnvironmentOptions: { customExportConditions: [''] },
     setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   },
   {
@@ -45,7 +49,16 @@ const projects = [
 
 module.exports = async () => {
   const builtProjects = await Promise.all(
-    projects.map((project) => createJestConfig({ ...shared, ...project })()),
+    projects.map(async (project) => {
+      const built = await createJestConfig({ ...shared, ...project })();
+      // next/jest only appends to transformIgnorePatterns, so its own node_modules
+      // pattern is replaced here to let the ESM-only msw dependencies through SWC.
+      built.transformIgnorePatterns = [
+        `/node_modules/(?!(${esmOnlyPackages.join('|')})/)`,
+        '^.+\\.module\\.(css|sass|scss)$',
+      ];
+      return built;
+    }),
   );
 
   return {
