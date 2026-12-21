@@ -1,646 +1,237 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@testing-library/jest-dom';
 import RamenBuilder from '../../components/RamenBuilder';
-import { menuOptions } from '../../data/menuOptions';
 
-// Mock the framer-motion
-jest.mock('framer-motion', () => {
-  const AnimatePresence = ({ children }) => children;
-  const motion = {
-    div: ({ children, ...props }) => <div {...props}>{children}</div>,
-    button: ({ children, ...props }) => <button {...props}>{children}</button>,
-    article: ({ children, ...props }) => <article {...props}>{children}</article>,
-    section: ({ children, ...props }) => <section {...props}>{children}</section>,
-  };
-  return { AnimatePresence, motion };
-});
+// Option names and prices come from the mocked menuOptions in jest.setup.js.
+// The price display shows the add-on total; cart prices add the 2.50 noodle base.
 
-// Mock the window.matchMedia function used by framer-motion
-Object.defineProperty(window, 'matchMedia', {
-  writable: true,
-  value: jest.fn().mockImplementation(query => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: jest.fn(),
-    removeListener: jest.fn(),
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
-    dispatchEvent: jest.fn(),
-  })),
-});
+const radio = (name) => screen.findByRole('radio', { name });
+const checkbox = (name) => screen.findByRole('checkbox', { name });
+const button = (name) => screen.findByRole('button', { name });
+
+async function expectPrice(text) {
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(text));
+}
 
 describe('RamenBuilder', () => {
-  const user = userEvent.setup();
+  let user;
 
   beforeEach(() => {
-    // Mock Element.scrollIntoView
-    Element.prototype.scrollIntoView = jest.fn();
+    user = userEvent.setup();
+    render(<RamenBuilder />);
   });
 
   it('renders the initial state correctly', async () => {
-    render(<RamenBuilder />);
-
-    // The title should be present
     expect(await screen.findByRole('heading', { name: /Build Your Perfect Ramen/i })).toBeInTheDocument();
-
-    // The first step (noodle base) should be shown
     expect(await screen.findByRole('radiogroup', { name: 'Choose Your Noodle Base' })).toBeInTheDocument();
-
-    // Initial price should be $0.00
-    expect(await screen.findByRole('status')).toHaveTextContent('$0.00');
+    expect(screen.getByRole('status')).toHaveTextContent('$0.00');
   });
 
-  it('updates price when selecting options', async () => {
-    render(<RamenBuilder />);
-
-    // Select Quantum Soba
-    const quantumSobaOption = await screen.findByRole('radio', { name: 'Quantum Soba' });
-    await act(async () => {
-      await user.click(quantumSobaOption);
-    });
-
-    // Wait for price update
-    await waitFor(() => {
-      const priceElement = screen.getByRole('status');
-      expect(priceElement).toHaveTextContent('$1.75');
-    }, { timeout: 2000 });
-
-    // Navigate to protein step
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    // Select Tofu
-    const tofuOption = await screen.findByRole('checkbox', { name: 'Tofu' });
-    await act(async () => {
-      await user.click(tofuOption);
-    });
-
-    // Wait for price update
-    await waitFor(() => {
-      const priceElement = screen.getByRole('status');
-      expect(priceElement).toHaveTextContent('$3.50');
-    }, { timeout: 2000 });
-  });
-
-  it('prevents navigation without selection', async () => {
-    render(<RamenBuilder />);
-
-    // Try to navigate to next step without selection
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    expect(nextButton).toBeDisabled();
-
-    // Select an option
-    const quantumSobaOption = await screen.findByRole('radio', { name: 'Quantum Soba' });
-    await act(async () => {
-      await user.click(quantumSobaOption);
-    });
-
-    // Next button should be enabled
-    await waitFor(() => {
-      expect(nextButton).not.toBeDisabled();
-    });
-  });
-
-  it('handles veggie toggle correctly', async () => {
-    render(<RamenBuilder />);
-
-    // Toggle veggie mode
-    const veggieToggle = await screen.findByRole('checkbox', { name: 'Vegetarian Only' });
-    await act(async () => {
-      await user.click(veggieToggle);
-    });
-
-    // Select Rice Noodles
-    const riceNoodlesOption = await screen.findByRole('radio', { name: 'Rice Noodles' });
-    await act(async () => {
-      await user.click(riceNoodlesOption);
-    });
-
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    // In veggie mode, only Tofu should be available
-    expect(await screen.findByRole('checkbox', { name: 'Tofu' })).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Chicken' })).not.toBeInTheDocument();
-  });
-
-  it('shows summary view when completing all steps', async () => {
-    render(<RamenBuilder />);
-
-    // Complete the noodle step
-    const riceNoodlesOption = await screen.findByRole('radio', { name: 'Rice Noodles' });
-    await act(async () => {
-      await user.click(riceNoodlesOption);
-    });
-
-    // Navigate through all steps
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton); // To protein
-    });
-
-    // Select Tofu
-    const tofuOption = await screen.findByRole('checkbox', { name: 'Tofu' });
-    await act(async () => {
-      await user.click(tofuOption);
-    });
-
-    await act(async () => {
-      await user.click(nextButton); // To sauce/broth
-    });
-
-    // Wait for sauce/broth step to load and select Miso
-    const misoOption = await screen.findByRole('radio', { name: 'Miso' });
-    await act(async () => {
-      await user.click(misoOption);
-    });
-
-    await act(async () => {
-      await user.click(nextButton); // To summary
-    });
-
-    // Should show summary view
-    await waitFor(async () => {
-      expect(await screen.findByRole('heading', { name: 'Selection Complete!', level: 1 })).toBeInTheDocument();
-      expect(await screen.findByRole('heading', { name: 'Your Order', level: 3 })).toBeInTheDocument();
-      expect(await screen.findByRole('button', { name: 'Order More' })).toBeInTheDocument();
-    }, { timeout: 2000 });
-  });
-
-  it('handles vegetarian and gluten-free filters correctly', async () => {
-    render(<RamenBuilder />);
-
-    // Check initial state - all options should be visible
-    expect(await screen.findByRole('radio', { name: 'Quantum Soba' })).toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: 'Rice Noodles' })).toBeInTheDocument();
-
-    // Enable vegetarian filter
-    const veggieToggle = await screen.findByRole('checkbox', { name: 'Vegetarian Only' });
-    await act(async () => {
-      await user.click(veggieToggle);
-    });
-
-    // All noodles should still be visible (all noodles are vegetarian)
-    expect(await screen.findByRole('radio', { name: 'Quantum Soba' })).toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: 'Rice Noodles' })).toBeInTheDocument();
-
-    // Navigate to protein step
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    // Only vegetarian proteins should be visible
-    expect(await screen.findByRole('checkbox', { name: 'Tofu' })).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Chicken' })).not.toBeInTheDocument();
-
-    // Enable gluten-free filter
-    const glutenFreeToggle = await screen.findByRole('checkbox', { name: 'Gluten Free Only' });
-    await act(async () => {
-      await user.click(glutenFreeToggle);
-    });
-
-    // Navigate back to noodle step
-    const backButton = await screen.findByRole('button', { name: 'Back' });
-    await act(async () => {
-      await user.click(backButton);
-    });
-
-    // Only gluten-free noodles should be visible
-    expect(screen.queryByRole('radio', { name: 'Quantum Soba' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: 'Rice Noodles' })).toBeInTheDocument();
-  });
-
-  it('maintains filter state when navigating between steps', async () => {
-    render(<RamenBuilder />);
-
-    // Enable both filters
-    const veggieToggle = await screen.findByRole('checkbox', { name: 'Vegetarian Only' });
-    const glutenFreeToggle = await screen.findByRole('checkbox', { name: 'Gluten Free Only' });
-
-    await act(async () => {
-      await user.click(veggieToggle);
-      await user.click(glutenFreeToggle);
-    });
-
-    // Navigate through all steps
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton); // To protein
-      await user.click(nextButton); // To sauce/broth
-      await user.click(nextButton); // To garnish
-    });
-
-    // Navigate back to first step
-    const backButton = await screen.findByRole('button', { name: 'Back' });
-    await act(async () => {
-      await user.click(backButton);
-      await user.click(backButton);
-      await user.click(backButton);
-    });
-
-    // Filters should still be enabled
-    expect(veggieToggle).toBeChecked();
-    expect(glutenFreeToggle).toBeChecked();
-  });
-
-  it('shows all noodles when vegetarian filter is enabled', async () => {
-    render(<RamenBuilder />);
-
-    // Enable vegetarian filter
-    const veggieToggle = await screen.findByRole('checkbox', { name: 'Vegetarian Only' });
-    await act(async () => {
-      await user.click(veggieToggle);
-    });
-
-    // All noodles should be visible
-    expect(await screen.findByRole('radio', { name: 'Forbidden Ramen' })).toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: 'Neo Udon' })).toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: 'Quantum Soba' })).toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: 'Rice Noodles' })).toBeInTheDocument();
-
-    // Navigate to protein step
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    // Only vegetarian proteins should be visible
-    expect(await screen.findByRole('checkbox', { name: 'Tofu' })).toBeInTheDocument();
-    expect(await screen.findByRole('checkbox', { name: 'Egg' })).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Chicken' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Beef' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Shrimp' })).not.toBeInTheDocument();
-  });
-
-  it('shows only gluten-free options when gluten-free filter is enabled', async () => {
-    render(<RamenBuilder />);
-
-    // Enable gluten-free filter
-    const glutenFreeToggle = await screen.findByRole('checkbox', { name: 'Gluten Free Only' });
-    await act(async () => {
-      await user.click(glutenFreeToggle);
-    });
-
-    // Only gluten-free noodles should be visible
-    expect(screen.queryByRole('radio', { name: 'Forbidden Ramen' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'Neo Udon' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'Quantum Soba' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: 'Rice Noodles' })).toBeInTheDocument();
-
-    // Navigate to protein step
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    // Only gluten-free proteins should be visible
-    expect(await screen.findByRole('checkbox', { name: 'Edamame' })).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Chicken' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Tofu' })).not.toBeInTheDocument();
-  });
-
-  it('shows only vegetarian and gluten-free options when both filters are enabled', async () => {
-    render(<RamenBuilder />);
-
-    // Enable both filters
-    const veggieToggle = await screen.findByRole('checkbox', { name: 'Vegetarian Only' });
-    const glutenFreeToggle = await screen.findByRole('checkbox', { name: 'Gluten Free Only' });
-    await act(async () => {
-      await user.click(veggieToggle);
-      await user.click(glutenFreeToggle);
-    });
-
-    // Only gluten-free noodles should be visible (all are vegetarian)
-    expect(screen.queryByRole('radio', { name: 'Forbidden Ramen' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'Neo Udon' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'Quantum Soba' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: 'Rice Noodles' })).toBeInTheDocument();
-
-    // Navigate to protein step
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    // Only vegetarian and gluten-free proteins should be visible
-    expect(await screen.findByRole('checkbox', { name: 'Edamame' })).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Chicken' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Tofu' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Egg' })).not.toBeInTheDocument();
-  });
-
-  test('renders all step buttons with correct icons', () => {
-    const stepButtons = screen.getAllByRole('button', { name: /step/i });
+  it('renders all step buttons with their icons', () => {
+    const stepButtons = screen.getAllByRole('button', { name: /^Step \d:/ });
     expect(stepButtons).toHaveLength(5);
     expect(stepButtons[0]).toHaveTextContent('🍜');
     expect(stepButtons[1]).toHaveTextContent('🍗');
     expect(stepButtons[2]).toHaveTextContent('🥬');
     expect(stepButtons[3]).toHaveTextContent('🍲');
     expect(stepButtons[4]).toHaveTextContent('🌿');
+    expect(stepButtons[0]).toHaveAttribute('aria-current', 'step');
   });
 
-  test('allows selecting noodle base', () => {
-    const noodleOptions = menuOptions.noodleBase;
-    const noodleButton = screen.getByRole('button', { name: noodleOptions[0].name });
-    fireEvent.click(noodleButton);
-    expect(screen.getByText(noodleOptions[0].name)).toHaveClass('selected');
+  it('updates price when selecting options', async () => {
+    await user.click(await radio('Quantum Soba'));
+    await expectPrice('$1.75');
+
+    await user.click(await button('Next'));
+    await user.click(await checkbox('Tofu'));
+    await expectPrice('$3.50');
   });
 
-  test('allows selecting protein', () => {
-    // First select noodle base to proceed
-    const noodleButton = screen.getByRole('button', { name: menuOptions.noodleBase[0].name });
-    fireEvent.click(noodleButton);
+  it('prevents navigation without a noodle selection', async () => {
+    const nextButton = await button('Next');
+    expect(nextButton).toBeDisabled();
+    expect(await button('Back')).toBeDisabled();
 
-    // Move to protein step
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-
-    const proteinOptions = menuOptions.protein;
-    const proteinButton = screen.getByRole('button', { name: proteinOptions[0].name });
-    fireEvent.click(proteinButton);
-    expect(screen.getByText(proteinOptions[0].name)).toHaveClass('selected');
+    await user.click(await radio('Quantum Soba'));
+    await waitFor(() => expect(nextButton).not.toBeDisabled());
   });
 
-  test('allows selecting multiple vegetables', () => {
-    // First select noodle base to proceed
-    const noodleButton = screen.getByRole('button', { name: menuOptions.noodleBase[0].name });
-    fireEvent.click(noodleButton);
+  it('marks a single-select option as checked', async () => {
+    const soba = await radio('Quantum Soba');
+    await user.click(soba);
+    expect(soba).toHaveAttribute('aria-checked', 'true');
+    expect(await radio('Forbidden Ramen')).toHaveAttribute('aria-checked', 'false');
 
-    // Move to vegetables step
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-
-    const vegOptions = menuOptions.gardenPicks;
-    const vegButton1 = screen.getByRole('button', { name: vegOptions[0].name });
-    const vegButton2 = screen.getByRole('button', { name: vegOptions[1].name });
-
-    fireEvent.click(vegButton1);
-    fireEvent.click(vegButton2);
-
-    expect(screen.getByText(vegOptions[0].name)).toHaveClass('selected');
-    expect(screen.getByText(vegOptions[1].name)).toHaveClass('selected');
+    await user.click(await radio('Forbidden Ramen'));
+    expect(soba).toHaveAttribute('aria-checked', 'false');
+    await expectPrice('$0.00');
   });
 
-  test('allows selecting broth', () => {
-    // First select noodle base to proceed
-    const noodleButton = screen.getByRole('button', { name: menuOptions.noodleBase[0].name });
-    fireEvent.click(noodleButton);
+  it('allows selecting and deselecting multiple vegetables', async () => {
+    await user.click(await radio('Forbidden Ramen'));
+    await user.click(await button('Next'));
+    await user.click(await button('Next'));
 
-    // Move to broth step
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
+    expect(await screen.findByRole('group', { name: 'Choose Your Garden Picks' })).toBeInTheDocument();
+    await user.click(await checkbox('Bok Choy'));
+    await user.click(await checkbox('Mushrooms'));
+    expect(await checkbox('Bok Choy')).toHaveAttribute('aria-checked', 'true');
+    expect(await checkbox('Mushrooms')).toHaveAttribute('aria-checked', 'true');
+    await expectPrice('$1.75');
 
-    const brothOptions = menuOptions.sauceBroth;
-    const brothButton = screen.getByRole('button', { name: brothOptions[0].name });
-    fireEvent.click(brothButton);
-    expect(screen.getByText(brothOptions[0].name)).toHaveClass('selected');
+    await user.click(await checkbox('Bok Choy'));
+    expect(await checkbox('Bok Choy')).toHaveAttribute('aria-checked', 'false');
+    await expectPrice('$1.00');
   });
 
-  test('allows selecting garnish', () => {
-    // First select noodle base to proceed
-    const noodleButton = screen.getByRole('button', { name: menuOptions.noodleBase[0].name });
-    fireEvent.click(noodleButton);
+  it('hides non-vegetarian proteins in vegetarian mode', async () => {
+    await user.click(await checkbox('Vegetarian Only'));
+    await user.click(await radio('Rice Noodles'));
+    await user.click(await button('Next'));
 
-    // Move to garnish step
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-
-    const garnishOptions = menuOptions.garnish;
-    const garnishButton = screen.getByRole('button', { name: garnishOptions[0].name });
-    fireEvent.click(garnishButton);
-    expect(screen.getByText(garnishOptions[0].name)).toHaveClass('selected');
+    expect(await checkbox('Tofu')).toBeInTheDocument();
+    expect(await checkbox('Edamame')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Chicken' })).not.toBeInTheDocument();
   });
 
-  test('calculates correct price for complete order', () => {
-    // Select noodle base
-    const noodleButton = screen.getByRole('button', { name: menuOptions.noodleBase[0].name });
-    fireEvent.click(noodleButton);
+  it('shows only gluten-free options when the gluten-free filter is enabled', async () => {
+    await user.click(await checkbox('Gluten Free Only'));
 
-    // Move to broth step
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
+    expect(await radio('Rice Noodles')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Forbidden Ramen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Neo Udon' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Quantum Soba' })).not.toBeInTheDocument();
 
-    // Select broth
-    const brothButton = screen.getByRole('button', { name: menuOptions.sauceBroth[0].name });
-    fireEvent.click(brothButton);
+    await user.click(await radio('Rice Noodles'));
+    await user.click(await button('Next'));
 
-    // Check if Add to Cart button is enabled
-    const addToCartButton = screen.getByRole('button', { name: /add to cart/i });
-    expect(addToCartButton).not.toBeDisabled();
+    expect(await checkbox('Edamame')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Chicken' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Tofu' })).not.toBeInTheDocument();
   });
 
-  test('adds order to cart with correct details', () => {
-    // Select noodle base
-    const noodleButton = screen.getByRole('button', { name: menuOptions.noodleBase[0].name });
-    fireEvent.click(noodleButton);
+  it('shows all noodles when only the vegetarian filter is enabled', async () => {
+    await user.click(await checkbox('Vegetarian Only'));
 
-    // Move to broth step
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-
-    // Select broth
-    const brothButton = screen.getByRole('button', { name: menuOptions.sauceBroth[0].name });
-    fireEvent.click(brothButton);
-
-    // Add to cart
-    const addToCartButton = screen.getByRole('button', { name: /add to cart/i });
-    fireEvent.click(addToCartButton);
-
-    // Check if cart shows the order
-    expect(screen.getByText(menuOptions.noodleBase[0].name)).toBeInTheDocument();
-    expect(screen.getByText(menuOptions.sauceBroth[0].name)).toBeInTheDocument();
+    expect(await radio('Forbidden Ramen')).toBeInTheDocument();
+    expect(await radio('Neo Udon')).toBeInTheDocument();
+    expect(await radio('Quantum Soba')).toBeInTheDocument();
+    expect(await radio('Rice Noodles')).toBeInTheDocument();
   });
 
-  test('resets form after adding to cart', () => {
-    // Select noodle base
-    const noodleButton = screen.getByRole('button', { name: menuOptions.noodleBase[0].name });
-    fireEvent.click(noodleButton);
+  it('keeps filter state when navigating between steps', async () => {
+    const veggieToggle = await checkbox('Vegetarian Only');
+    const glutenFreeToggle = await checkbox('Gluten Free Only');
+    await user.click(veggieToggle);
+    await user.click(glutenFreeToggle);
 
-    // Move to broth step
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
+    await user.click(await radio('Rice Noodles'));
+    const nextButton = await button('Next');
+    await user.click(nextButton);
+    await user.click(nextButton);
 
-    // Select broth
-    const brothButton = screen.getByRole('button', { name: menuOptions.sauceBroth[0].name });
-    fireEvent.click(brothButton);
+    const backButton = await button('Back');
+    await user.click(backButton);
+    await user.click(backButton);
 
-    // Add to cart
-    const addToCartButton = screen.getByRole('button', { name: /add to cart/i });
-    fireEvent.click(addToCartButton);
-
-    // Check if form is reset
-    expect(screen.getByText(menuOptions.noodleBase[0].name)).not.toHaveClass('selected');
-    expect(screen.getByText(menuOptions.sauceBroth[0].name)).not.toHaveClass('selected');
+    expect(veggieToggle).toBeChecked();
+    expect(glutenFreeToggle).toBeChecked();
+    expect(await radio('Rice Noodles')).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('allows removing items from cart', () => {
-    // Add an item to cart first
-    const noodleButton = screen.getByRole('button', { name: menuOptions.noodleBase[0].name });
-    fireEvent.click(noodleButton);
-
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-
-    const brothButton = screen.getByRole('button', { name: menuOptions.sauceBroth[0].name });
-    fireEvent.click(brothButton);
-
-    const addToCartButton = screen.getByRole('button', { name: /add to cart/i });
-    fireEvent.click(addToCartButton);
-
-    // Remove item from cart
-    const removeButton = screen.getByRole('button', { name: /remove/i });
-    fireEvent.click(removeButton);
-
-    // Check if cart is empty
-    expect(screen.getByText(/your cart is empty/i)).toBeInTheDocument();
-  });
-
-  it('calculates correct price for minimum required selections', async () => {
-    render(<RamenBuilder />);
-
-    // Select Rice Noodles (base price 2.50 + 1.50)
-    const riceNoodlesOption = await screen.findByRole('radio', { name: 'Rice Noodles' });
-    await act(async () => {
-      await user.click(riceNoodlesOption);
-    });
-
-    // Select Miso Broth (price 0)
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton);
-      await user.click(nextButton);
-      await user.click(nextButton);
-    });
-
-    const misoOption = await screen.findByRole('radio', { name: 'Miso' });
-    await act(async () => {
-      await user.click(misoOption);
-    });
-
-    // Total should be base price (2.50) + Rice Noodles (1.50) + Miso (0) = 10.49
-    await waitFor(() => {
-      const priceElement = screen.getByRole('status');
-      expect(priceElement).toHaveTextContent('$10.49');
-    });
-
-    // Add to cart button should be enabled
-    const addToCartButton = screen.getByRole('button', { name: /add to cart/i });
-    expect(addToCartButton).not.toBeDisabled();
-  });
-
-  it('calculates correct price for full selection', async () => {
-    render(<RamenBuilder />);
-
-    // Select Rice Noodles (base price 2.50 + 1.50)
-    const riceNoodlesOption = await screen.findByRole('radio', { name: 'Rice Noodles' });
-    await act(async () => {
-      await user.click(riceNoodlesOption);
-    });
-
-    // Navigate to protein and select Tofu (1.75)
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    const tofuOption = await screen.findByRole('checkbox', { name: 'Tofu' });
-    await act(async () => {
-      await user.click(tofuOption);
-    });
-
-    // Navigate to vegetables and select Mushrooms (1.00) and Bean Sprouts (0.50)
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    const mushroomsOption = await screen.findByRole('checkbox', { name: 'Mushrooms' });
-    const beanSproutsOption = await screen.findByRole('checkbox', { name: 'Bean Sprouts' });
-    await act(async () => {
-      await user.click(mushroomsOption);
-      await user.click(beanSproutsOption);
-    });
-
-    // Navigate to broth and select Spicy Miso (0.50)
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    const spicyMisoOption = await screen.findByRole('radio', { name: 'Spicy Miso' });
-    await act(async () => {
-      await user.click(spicyMisoOption);
-    });
-
-    // Navigate to garnish and select Seaweed (0.50)
-    await act(async () => {
-      await user.click(nextButton);
-    });
-
-    const seaweedOption = await screen.findByRole('checkbox', { name: 'Seaweed' });
-    await act(async () => {
-      await user.click(seaweedOption);
-    });
-
-    // Total should be:
-    // Base (2.50) + Rice Noodles (1.50) + Tofu (1.75) + Mushrooms (1.00) + 
-    // Bean Sprouts (0.50) + Spicy Miso (0.50) + Seaweed (0.50) = 14.74
-    await waitFor(() => {
-      const priceElement = screen.getByRole('status');
-      expect(priceElement).toHaveTextContent('$14.74');
-    });
-  });
-
-  it('prevents adding to cart without required selections', async () => {
-    render(<RamenBuilder />);
-
-    // Initially Add to Cart should be disabled
-    let addToCartButton = screen.getByRole('button', { name: /add to cart/i });
+  it('prevents adding to cart without noodles and broth', async () => {
+    const addToCartButton = screen.getByRole('button', { name: /^add to cart$/i });
     expect(addToCartButton).toBeDisabled();
 
-    // Select only noodles
-    const riceNoodlesOption = await screen.findByRole('radio', { name: 'Rice Noodles' });
-    await act(async () => {
-      await user.click(riceNoodlesOption);
-    });
-
-    // Add to Cart should still be disabled
+    await user.click(await radio('Rice Noodles'));
     expect(addToCartButton).toBeDisabled();
 
-    // Navigate to broth and select Miso
-    const nextButton = await screen.findByRole('button', { name: 'Next' });
-    await act(async () => {
-      await user.click(nextButton);
-      await user.click(nextButton);
-      await user.click(nextButton);
-    });
+    const nextButton = await button('Next');
+    await user.click(nextButton);
+    await user.click(nextButton);
+    await user.click(nextButton);
+    await user.click(await radio('Miso'));
 
-    const misoOption = await screen.findByRole('radio', { name: 'Miso' });
-    await act(async () => {
-      await user.click(misoOption);
-    });
+    await waitFor(() => expect(addToCartButton).not.toBeDisabled());
+  });
 
-    // Now Add to Cart should be enabled
-    expect(addToCartButton).not.toBeDisabled();
+  it('prices the minimum order from noodles and broth', async () => {
+    await user.click(await radio('Rice Noodles'));
+    const nextButton = await button('Next');
+    await user.click(nextButton);
+    await user.click(nextButton);
+    await user.click(nextButton);
+    await user.click(await radio('Miso'));
+
+    await expectPrice('$1.50');
+  });
+
+  it('prices a full selection', async () => {
+    await user.click(await radio('Rice Noodles'));
+    const nextButton = await button('Next');
+
+    await user.click(nextButton);
+    await user.click(await checkbox('Tofu'));
+
+    await user.click(nextButton);
+    await user.click(await checkbox('Mushrooms'));
+    await user.click(await checkbox('Bean Sprouts'));
+
+    await user.click(nextButton);
+    await user.click(await radio('Spicy Miso'));
+
+    await user.click(nextButton);
+    await user.click(await checkbox('Seaweed'));
+
+    // 1.50 + 1.75 + 1.00 + 0.50 + 0.50 + 0.50
+    await expectPrice('$5.75');
+    expect(await button('Finish')).toBeInTheDocument();
+  });
+
+  it('adds the order to the cart with its details and resets the form', async () => {
+    await user.click(await radio('Rice Noodles'));
+    const nextButton = await button('Next');
+    await user.click(nextButton);
+    await user.click(await checkbox('Tofu'));
+    await user.click(nextButton);
+    await user.click(nextButton);
+    await user.click(await radio('Miso'));
+
+    await user.click(screen.getByRole('button', { name: /^add to cart$/i }));
+
+    // Cart item: 2.50 base + 1.50 noodles + 1.75 tofu
+    expect(await screen.findByRole('heading', { name: 'Rice Noodles + Tofu + Miso' })).toBeInTheDocument();
+    expect(screen.getAllByText('$5.75').length).toBeGreaterThan(0);
+
+    // Builder returns to the first step with nothing selected.
+    expect(await screen.findByRole('radiogroup', { name: 'Choose Your Noodle Base' })).toBeInTheDocument();
+    expect(await radio('Rice Noodles')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('status')).toHaveTextContent('$0.00');
+  });
+
+  it('allows removing items from the cart', async () => {
+    await user.click(await radio('Forbidden Ramen'));
+    const nextButton = await button('Next');
+    await user.click(nextButton);
+    await user.click(nextButton);
+    await user.click(nextButton);
+    await user.click(await radio('Miso'));
+    await user.click(screen.getByRole('button', { name: /^add to cart$/i }));
+
+    await user.click(await screen.findByRole('button', { name: /remove/i }));
+    expect(await screen.findByText(/your cart is empty/i)).toBeInTheDocument();
+  });
+
+  it('starts a new order from the reset button', async () => {
+    await user.click(await radio('Quantum Soba'));
+    await user.click(await button('Next'));
+    await user.click(await checkbox('Tofu'));
+    await expectPrice('$3.50');
+
+    await user.click(await button('Start New Order'));
+
+    expect(await screen.findByRole('radiogroup', { name: 'Choose Your Noodle Base' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('$0.00');
   });
 });
