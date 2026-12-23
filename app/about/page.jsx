@@ -259,6 +259,14 @@ export default function AboutPage() {
                 <span className={styles.techIcon}>🤖</span>
                 <span className={styles.techName}>Claude Code (Fable)</span>
               </div>
+              <div className={styles.techCard}>
+                <span className={styles.techIcon}>🧠</span>
+                <span className={styles.techName}>Claude</span>
+              </div>
+              <div className={styles.techCard}>
+                <span className={styles.techIcon}>✨</span>
+                <span className={styles.techName}>Fable 5.1</span>
+              </div>
             </div>
           </section>
 

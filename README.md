@@ -48,6 +48,16 @@ Planned features and improvements:
 - 🗨️ Cursor
 - 🤖 Claude Code (Fable)
 
+## Credits
+
+Built with help from these tools and models:
+
+- 🌪️ [Windsurf](https://windsurf.com/)
+- 🗨️ [Cursor](https://www.cursor.so/)
+- 🤖 [Claude Code](https://claude.com/claude-code)
+- 🧠 [Claude](https://claude.ai/) by Anthropic
+- ✨ Fable 5.1, the Claude model behind the 2027 profile refresh
+
 ## Getting Started
 
 1. Clone the repository:
