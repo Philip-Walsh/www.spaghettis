@@ -1,36 +1,53 @@
 import '@testing-library/jest-dom';
 
-// Mock framer-motion for tests
-jest.mock('framer-motion', () => ({
-  motion: {
-    div: 'div',
-    article: 'article',
-    section: 'section',
-    span: 'span',
-    main: 'main',
-    nav: 'nav',
-    header: 'header',
-    aside: 'aside',
-  },
-  AnimatePresence: ({ children }) => children,
-}));
+// framer-motion renders plain elements in tests: motion.div -> <div>, motion.button -> <button>, etc.
+// Animation props are dropped so they do not reach the DOM.
+jest.mock('framer-motion', () => {
+  const React = require('react');
+  const animationProps = new Set([
+    'initial', 'animate', 'exit', 'transition', 'variants', 'layout', 'layoutId',
+    'whileHover', 'whileTap', 'whileFocus', 'whileDrag', 'whileInView', 'viewport',
+  ]);
+  const cache = new Map();
+  const plainElement = (tag) => {
+    if (!cache.has(tag)) {
+      const Component = React.forwardRef(function MotionMock({ children, ...props }, ref) {
+        const domProps = Object.fromEntries(
+          Object.entries(props).filter(([key]) => !animationProps.has(key))
+        );
+        return React.createElement(tag, { ...domProps, ref }, children);
+      });
+      cache.set(tag, Component);
+    }
+    return cache.get(tag);
+  };
+  return {
+    motion: new Proxy({}, { get: (_target, tag) => (typeof tag === 'string' ? plainElement(tag) : undefined) }),
+    AnimatePresence: ({ children }) => children,
+  };
+});
 
-// Mock CSS modules
-jest.mock('./styles/RamenBuilder.module.css', () => ({
-  builderContainer: 'builderContainer',
-  title: 'title',
-  contentContainer: 'contentContainer',
-  builderContent: 'builderContent',
-  stepsContainer: 'stepsContainer',
-  stepContent: 'stepContent',
-  filterControls: 'filterControls',
-  filterToggle: 'filterToggle',
-  stepContainer: 'stepContainer',
-  stepControls: 'stepControls',
-  actions: 'actions',
-  actionButton: 'actionButton',
-  cartContainer: 'cartContainer',
-}));
+// jsdom does not implement matchMedia or element scrolling.
+if (!window.matchMedia) {
+  window.matchMedia = (query) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  });
+}
+
+if (!Element.prototype.scrollTo) {
+  Element.prototype.scrollTo = () => {};
+}
+
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
 
 // Mock the fetch API globally
 const mockFetch = jest.fn();

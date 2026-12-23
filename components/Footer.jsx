@@ -14,6 +14,11 @@ export default function Footer() {
           Built With Cursor AI
           <img src="https://www.cursor.so/favicon.ico" alt="Cursor AI logo" style={{ display: 'inline', verticalAlign: 'middle', width: 16, height: 16, marginLeft: 4 }} />
         </a>
+        {" | "}
+        <a href="https://claude.com/claude-code" target="_blank" rel="noopener noreferrer">
+          Built With Claude Code (Fable)
+          <img src="https://claude.ai/favicon.ico" alt="Claude logo" style={{ display: 'inline', verticalAlign: 'middle', width: 16, height: 16, marginLeft: 4 }} />
+        </a>
       </span>
     </footer>
   );

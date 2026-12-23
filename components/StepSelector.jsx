@@ -1,18 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import { motion } from 'framer-motion';
-import Tag from './Tag';
 import './styles/main.css';
-
-const icons = {
-  base: '🍜',
-  meat: '🥩',
-  seafood: '🐟',
-  vegetarian: '🥬',
-  vegan: '🌱',
-  egg: '🍳'
-};
 
 const optionVariants = {
   initial: { opacity: 0, y: 20 },
@@ -21,6 +11,8 @@ const optionVariants = {
 };
 
 export default function StepSelector({ options, selectedOptions, onOptionSelect, veggieOnly, glutenFreeOnly }) {
+  const idPrefix = useId();
+
   if (!options) {
     return <div className="loading">Loading...</div>;
   }
@@ -32,18 +24,7 @@ export default function StepSelector({ options, selectedOptions, onOptionSelect,
   });
 
   const isMultiSelect = options.multi || false;
-
-  const handleOptionClick = (optionName) => {
-    if (isMultiSelect) {
-      const currentSelections = selectedOptions || [];
-      const newSelections = currentSelections.includes(optionName)
-        ? currentSelections.filter(name => name !== optionName)
-        : [...currentSelections, optionName];
-      onOptionSelect(optionName);
-    } else {
-      onOptionSelect(optionName);
-    }
-  };
+  const titleId = `${idPrefix}-title`;
 
   const isSelected = (optionName) => {
     if (isMultiSelect) {
@@ -54,7 +35,7 @@ export default function StepSelector({ options, selectedOptions, onOptionSelect,
 
   return (
     <div className="stepSelector">
-      <h2 className="stepTitle">{options.label}</h2>
+      <h2 className="stepTitle" id={titleId}>{options.label}</h2>
 
       {/* User Guide */}
       <div className="userGuide">
@@ -69,14 +50,25 @@ export default function StepSelector({ options, selectedOptions, onOptionSelect,
         )}
       </div>
 
-      <div className="optionsGrid">
-        {filteredOptions.map((option) => {
+      <div
+        className="optionsGrid"
+        role={isMultiSelect ? 'group' : 'radiogroup'}
+        aria-labelledby={titleId}
+      >
+        {filteredOptions.map((option, index) => {
           const selected = isSelected(option.name);
+          const nameId = `${idPrefix}-option-${index}-name`;
+          const priceId = `${idPrefix}-option-${index}-price`;
           return (
             <motion.button
               key={option.name}
+              type="button"
+              role={isMultiSelect ? 'checkbox' : 'radio'}
+              aria-checked={selected}
+              aria-labelledby={nameId}
+              aria-describedby={priceId}
               className={`optionButton ${selected ? 'selected' : ''}`}
-              onClick={() => handleOptionClick(option.name)}
+              onClick={() => onOptionSelect(option.name)}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               variants={optionVariants}
@@ -85,17 +77,17 @@ export default function StepSelector({ options, selectedOptions, onOptionSelect,
               exit="exit"
             >
               <div className="optionHeader">
-                <span className="optionEmoji">{option.emoji || option.icon}</span>
+                <span className="optionEmoji" aria-hidden="true">{option.emoji || option.icon}</span>
                 <div className="optionTags">
                   {option.tags?.includes('vegetarian') && <span className="tag vegetarian" title="Vegetarian">🥬</span>}
                   {option.tags?.includes('glutenfree') && <span className="tag glutenfree" title="Gluten Free">🌾</span>}
                 </div>
               </div>
-              <span className="optionName">{option.name}</span>
+              <span className="optionName" id={nameId}>{option.name}</span>
               {option.description && (
                 <span className="optionDescription">{option.description}</span>
               )}
-              <div className="optionPrice">
+              <div className="optionPrice" id={priceId}>
                 {option.price > 0 ? `+$${option.price}` : 'Included'}
               </div>
             </motion.button>

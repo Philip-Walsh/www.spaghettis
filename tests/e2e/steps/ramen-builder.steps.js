@@ -28,17 +28,18 @@ Then('I should see the total price updated', async function () {
 });
 
 Then('I should see my selections in the cart', async function () {
+  await ramenBuilderPage.addToCart();
   const cartItems = await ramenBuilderPage.getCartItems();
-  expect(cartItems.length).toBeGreaterThan(0);
+  expect(cartItems).toEqual(['Forbidden Ramen + Tofu + Miso']);
 });
 
 Then('I should see both proteins in my cart', async function () {
+  await ramenBuilderPage.selectBroth('Miso');
+  await ramenBuilderPage.addToCart();
   const cartItems = await ramenBuilderPage.getCartItems();
-  expect(cartItems.filter(item => item.includes('Chicken') || item.includes('Tofu'))).toHaveLength(2);
+  expect(cartItems).toEqual(['Forbidden Ramen + Chicken, Tofu + Miso']);
 });
 
 Then('the total should reflect both protein prices', async function () {
-  const totalPrice = await ramenBuilderPage.getTotalPrice();
-  const numericPrice = parseFloat(totalPrice.replace('$', ''));
-  expect(numericPrice).toBeGreaterThan(3); // Assuming both proteins cost more than $3 total
+  await expect(ramenBuilderPage.cart).toContainText('$6.25');
 });

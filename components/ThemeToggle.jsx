@@ -1,22 +1,28 @@
 import React, { useEffect, useState } from 'react';
 
+const LIGHT_QUERY = '(prefers-color-scheme: light)';
+
 export default function ThemeToggle() {
     const [theme, setTheme] = useState('dark');
     const [mounted, setMounted] = useState(false);
 
     useEffect(() => {
+        const mediaQuery = typeof window.matchMedia === 'function' ? window.matchMedia(LIGHT_QUERY) : null;
         const savedTheme = localStorage.getItem('theme');
-        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const initialTheme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
+        // Dark is the default; only a saved choice or a system light preference overrides it.
+        const initialTheme = savedTheme || (mediaQuery && mediaQuery.matches ? 'light' : 'dark');
 
         setTheme(initialTheme);
         applyTheme(initialTheme);
         setMounted(true);
 
-        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        if (!mediaQuery) {
+            return undefined;
+        }
+
         const handleChange = (e) => {
             if (!localStorage.getItem('theme')) {
-                const newTheme = e.matches ? 'dark' : 'light';
+                const newTheme = e.matches ? 'light' : 'dark';
                 setTheme(newTheme);
                 applyTheme(newTheme);
             }
@@ -50,4 +56,4 @@ export default function ThemeToggle() {
             {theme === 'dark' ? '🌞' : '🌙'}
         </button>
     );
-} 
+}

@@ -22,7 +22,7 @@ export default function DeviceOptimizePage() {
                     edge function adds custom headers that the React component can read to optimize the experience.
                 </p>
                 <p className="text-purple-200">
-                    Built by Amazon Q - demonstrating edge computing capabilities for real-time personalization.
+                    Built by Claude and Fable 5.1 - demonstrating edge computing capabilities for real-time personalization.
                 </p>
             </div>
         </>

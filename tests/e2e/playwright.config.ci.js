@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './tests/e2e',
+  testDir: '.',
+  outputDir: '../../test-results',
   timeout: 30000,
   fullyParallel: false,
   workers: 1,
@@ -20,7 +21,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run build && npm start',
+    command: 'npm start',
     url: 'http://localhost:3000',
     timeout: 120000,
   },
