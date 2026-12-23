@@ -9,7 +9,7 @@ export default async function deviceOptimize(request, context) {
   // Add custom header for client-side usage
   const response = await context.next();
   response.headers.set('X-Device-Type', isMobile ? 'mobile' : 'desktop');
-  response.headers.set('X-Built-By', 'Amazon Q');
+  response.headers.set('X-Built-By', 'Claude and Fable 5.1');
   
   return response;
 }
